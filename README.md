@@ -60,6 +60,7 @@ npm run dev
 | 装备使用 | `equipment_use` | 装备档案 | 装备名称、装备类型、存放地点 |
 | 航空巡护 | `aerial_patrol` | 飞行任务 | 任务编号、巡护区域、飞行路线 |
 | 禁火令发布 | `fireban_issue` | 禁火令 | 令号、发布区域、禁止行为 |
+| 村组撤回办理 | `village_withdraw` | 村组撤回办理单 | 解除令号、解除生效时间、旧令号/版本、签收村组、送达时刻、撤回回单、补证/告知待办 |
 | 培训演练 | `training_exercise` | 演练记录 | 演练名称、演练类型、参与单位 |
 | 气象站监测 | `weather_station` | 气象数据 | 监测站点、气温、风速 |
 | 过火评估 | `burn_area` | 评估档案 | 关联火情、过火面积、林木损失 |
@@ -68,6 +69,64 @@ npm run dev
 | 违规记录 | `violate_record` | 查处档案 | 违规行为、违规地点、违规人员 |
 | 志愿者队伍 | `volunteer_team` | 志愿档案 | 队伍名称、负责人、队伍人数 |
 | 经费支出 | `fund_expend` | 经费台账 | 支出项目、资金来源、预算金额 |
+
+## 村组撤回办理（禁火令解除后的撤回闭环）
+
+禁火令解除后，`village_withdraw` 模块按「解除令 → 村组 × 旧令版本」办理撤回，
+把文书分成两类留痕：
+
+- **解除前已送达**：保存旧令号、送达时刻、签收村组，形成不可被后送新文书替代的
+  历史签收；线下签收照片迟到只改变「核实状态」，不改变送达时刻效力。
+- **解除时仍未送达**：出具与解除令对应的**撤回回单**（`CHE-...`），宣传行动凭回单
+  开立/推进村组的解除告知（新回执）后续传达。
+
+两条跟进链路独立建待办、独立事件流，可分别追查：
+
+- **补证链**：迟到旧签无法立即核实时，旧令原送达外勤提交补证跟进，并由其补交
+  「原村组送达凭条」确认原签据；解除传达联络员不能用解除新文书替代原签据。
+- **告知链**：另一名联络员持有同村解除传达任务，办理「解除告知」并登记新回执，
+  记录村组可见的解除生效时间。
+
+关键不变量（服务层强制）：
+
+1. 旧令**首次签收**的送达时刻必须早于解除生效时间；解除后未送达旧令的首次签收
+   一律驳回（`reason=AFTER_RELEASE`），只留驳回审计，不生成历史签收。
+2. 同一村组 + 同一旧令版本的重复回传幂等：只保留一份有效撤回回单或一次历史签收；
+   同村组同版本重复登记案件也会收敛到既有案件。
+3. 禁火令执行席 `/api/village_withdraw/desk` 按每个村组**最后一次有效交接**
+   （被驳回的无效首签不计）给出 `仍需联系村组` 与下一步。
+
+场景种子（`seed.py`，全新数据库生效）：解除令 `解除令-2026-1205-01` 于
+`2026-12-05 15:00` 生效；东村旧令 `禁火令-2026-1205` 于 `14:00` 由周老树签收、
+外勤林守东送达，签收照片 `16:40` 迟到（待补证）；联络员苏明达持有东村告知待办
+`XCTD-20261205-DC-GZ`；西村（外勤韩登山）解除前未送达。宣传行动 #4
+「禁火令解除·东村西村撤回传达」关联两条线。
+
+专用接口（通用资源接口 `/api/village_withdraw` 的列表/登记/动作同样可用，
+动作支持 `values` 携带业务字段；`village_recall`、`withdraw_receipt` 等
+别名 key 分派到同一服务）：
+
+```text
+GET  /api/village_withdraw/situation            # 情境看板：解除令、村组台账、外勤待办、执行席
+GET  /api/village_withdraw/desk                 # 执行席最后有效交接与仍需联系村组
+GET  /api/village_withdraw/traces?chain=补证|告知|撤回|签收&village=&worker=
+POST /api/village_withdraw/follow-ups           # 单条 {village,kind,worker} 或批量 {requests:[...]}
+POST /api/village_withdraw/returns              # 旧签回传/首次签收（含时间闸门与幂等）
+POST /api/village_withdraw/receipts             # 办理撤回回单（幂等，并驱动西村式告知待办）
+POST /api/village_withdraw/todos/{code}/reopen  # 重新打开关联宣传待办
+POST /api/village_withdraw/todos/{code}/complete# 补证交凭条 / 告知交新回执（按持有人鉴权）
+```
+
+前端入口为侧边栏「村组撤回办理」（路由 `/village_withdraw`，独立工作流视图
+`frontend/src/views/VillageWithdrawView.vue`）。
+
+端到端验收剧本（自建临时 SQLite、自动起停 uvicorn，覆盖并发提交、越权补凭条、
+西村解除后首签驳回、幂等回单、双链追查、别名路由与执行席清单）：
+
+```bash
+cd /workspace
+backend/.venv/bin/python scripts/verify_village_withdraw.py
+```
 
 ## 约定
 

@@ -17,9 +17,12 @@ from app.services.weather_station import WeatherStationService
 from app.services.burn_area import BurnAreaService
 from app.services.rehab_plan import RehabPlanService
 from app.services.propaganda_camp import PropagandaCampService
+from app.services.village_withdraw import VillageWithdrawService
 from app.services.violate_record import ViolateRecordService
 from app.services.volunteer_team import VolunteerTeamService
 from app.services.fund_expend import FundExpendService
+
+_village_withdraw = VillageWithdrawService()
 
 SERVICES: dict[str, BaseModuleService] = {
     "watchtower_reg": WatchtowerRegService(),
@@ -37,6 +40,13 @@ SERVICES: dict[str, BaseModuleService] = {
     "burn_area": BurnAreaService(),
     "rehab_plan": RehabPlanService(),
     "propaganda_camp": PropagandaCampService(),
+    "village_withdraw": _village_withdraw,
+    # 村组撤回办理的常见别名：同一领域服务、同一份 canonical 存储，
+    # 便于按不同命名习惯的调用方走通用资源接口。
+    "village_recall": _village_withdraw,
+    "village_withdrawal": _village_withdraw,
+    "withdraw_receipt": _village_withdraw,
+    "group_withdraw": _village_withdraw,
     "violate_record": ViolateRecordService(),
     "volunteer_team": VolunteerTeamService(),
     "fund_expend": FundExpendService(),

@@ -11,6 +11,7 @@ MODULE_LABELS = {
     "weather_station": "气象站监测",
     "fire_risk": "火险等级",
     "fireban_issue": "禁火令发布",
+    "village_withdraw": "村组撤回办理",
     "watchtower_reg": "瞭望塔登记",
     "duty_watch": "值守记录",
     "fire_report": "火情报告",
@@ -53,6 +54,10 @@ LINK_CHAINS = {
     "管理链路": {
         "desc": "培训演练 + 违规记录 + 志愿者队伍 + 宣传行动",
         "steps": ["training_exercise", "violate_record", "volunteer_team", "propaganda_camp"],
+    },
+    "解除撤回链路": {
+        "desc": "禁火令解除 → 村组撤回办理（撤回回单/历史签收/补证/告知）→ 宣传行动后续传达",
+        "steps": ["fireban_issue", "village_withdraw", "propaganda_camp"],
     },
 }
 
